@@ -66,3 +66,20 @@ target_link_libraries(${CMAKE_PROJECT_NAME}
 
     # Add user defined libraries
 )
+
+# Add user defined subdirectories
+add_subdirectory(component)
+add_subdirectory(SEGGER)
+add_subdirectory(bsp)
+add_subdirectory(PID)
+add_subdirectory(modules)
+add_subdirectory(app)
+add_subdirectory(calculate)
+add_subdirectory(task)
+
+# Use a linker script that CubeMX regeneration will not overwrite
+string(REPLACE "STM32H723xG_flash.ld" "STM32H723xG_ram_d1.ld"
+       CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS}")
+set_target_properties(${CMAKE_PROJECT_NAME} PROPERTIES
+    LINK_DEPENDS "${CMAKE_SOURCE_DIR}/STM32H723xG_ram_d1.ld"
+)

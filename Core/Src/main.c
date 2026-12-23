@@ -29,7 +29,9 @@
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
-
+#include "bsp_dwt.h"
+#include "bsp_log.h"
+#include "can_device.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -111,7 +113,15 @@ int main(void)
   MX_FDCAN3_Init();
   MX_UART5_Init();
   /* USER CODE BEGIN 2 */
+  /* 遥控器供电：POWER_5V 拉高 */
+  HAL_GPIO_WritePin(POWER_5V_GPIO_Port, POWER_5V_Pin, GPIO_PIN_SET);
+  /* POWER_24V_1/2 暂不对外输出，保持默认拉低 */
+  HAL_GPIO_WritePin(POWER_24V_1_GPIO_Port, POWER_24V_1_Pin, GPIO_PIN_RESET);
+  HAL_GPIO_WritePin(POWER_24V_2_GPIO_Port, POWER_24V_2_Pin, GPIO_PIN_RESET);
 
+  bsp_dwt_init(520U);
+  bsp_log_init();
+  can_device_init();
   /* USER CODE END 2 */
 
   /* Init scheduler */
