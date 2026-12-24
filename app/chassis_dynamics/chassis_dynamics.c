@@ -101,12 +101,11 @@ void chassis_dynamics_inverse(float vx, float vy, float wz,
 
     const float s = CHASSIS_SQRT2_OVER_2;
 
-    /* 按实车验证通过的符号矩阵，输出顺序 [FL, FR, RL, RR] = [4, 3, 2, 1] */
-    /* 当前 [FL, FR, RL, RR] = [3, 2, 4, 1] */
-    o[0] = ( s * vx * s_wx_left  + s * vy * s_wy_front + wz) * s_k_trim[0]; /* FL: 左前 (3号) */
-    o[1] = (-s * vx * s_wx_right + s * vy * s_wy_front + wz) * s_k_trim[1]; /* FR: 右前 (2号) */
-    o[2] = ( s * vx * s_wx_left  - s * vy * s_wy_rear  + wz) * s_k_trim[2]; /* RL: 左后 (4号) */
-    o[3] = (-s * vx * s_wx_right - s * vy * s_wy_rear  + wz) * s_k_trim[3]; /* RR: 右后 (1号) */
+
+    o[0] = ( s * vx * s_wx_left  - s * vy * s_wy_front + wz) * s_k_trim[0]; /* FL: 左前 */
+    o[1] = (-s * vx * s_wx_right - s * vy * s_wy_front + wz) * s_k_trim[1]; /* FR: 右前 */
+    o[2] = ( s * vx * s_wx_left  + s * vy * s_wy_rear  + wz) * s_k_trim[2]; /* RL: 左后 */
+    o[3] = (-s * vx * s_wx_right + s * vy * s_wy_rear  + wz) * s_k_trim[3]; /* RR: 右后 */
 }
 
 void chassis_dynamics_feedforward(float o[CHASSIS_DYNAMICS_WHEEL_COUNT])

@@ -19,10 +19,10 @@
 #define CHASSIS_CAN_BUS             BSP_CAN2
 
 /* 实车电机 ID（0x201 ~ 0x204 对应 1 ~ 4 号） */
-#define CHASSIS_ID_FL               (3U)
+#define CHASSIS_ID_FL               (1U)
 #define CHASSIS_ID_FR               (2U)
-#define CHASSIS_ID_RL               (4U)
-#define CHASSIS_ID_RR               (1U)
+#define CHASSIS_ID_RL               (3U)
+#define CHASSIS_ID_RR               (4U)
 
 /* 电机方向反转（首轮上电测转向后按实车修改） */
 #define CHASSIS_REV_FL              (false)
