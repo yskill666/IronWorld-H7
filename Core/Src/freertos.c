@@ -69,6 +69,20 @@ const osThreadAttr_t dr16Task_attributes = {
   .stack_size = 1024 * 4,
   .priority = (osPriority_t) osPriorityAboveNormal1,
 };
+/* Definitions for shootTask */
+osThreadId_t shootTaskHandle;
+const osThreadAttr_t shootTask_attributes = {
+  .name = "shootTask",
+  .stack_size = 1024 * 4,
+  .priority = (osPriority_t) osPriorityAboveNormal,
+};
+/* Definitions for gimbalTask */
+osThreadId_t gimbalTaskHandle;
+const osThreadAttr_t gimbalTask_attributes = {
+  .name = "gimbalTask",
+  .stack_size = 1024 * 4,
+  .priority = (osPriority_t) osPriorityAboveNormal,
+};
 
 /* Private function prototypes -----------------------------------------------*/
 /* USER CODE BEGIN FunctionPrototypes */
@@ -78,6 +92,8 @@ const osThreadAttr_t dr16Task_attributes = {
 void StartDefaultTask(void *argument);
 void chassis_task(void *argument);
 void dr16_task(void *argument);
+void shoot_task(void *argument);
+void gimbal_task(void *argument);
 
 void MX_FREERTOS_Init(void); /* (MISRA C 2004 rule 8.1) */
 
@@ -116,6 +132,12 @@ void MX_FREERTOS_Init(void) {
 
   /* creation of dr16Task */
   dr16TaskHandle = osThreadNew(dr16_task, NULL, &dr16Task_attributes);
+
+  /* creation of shootTask */
+  shootTaskHandle = osThreadNew(shoot_task, NULL, &shootTask_attributes);
+
+  /* creation of gimbalTask */
+  gimbalTaskHandle = osThreadNew(gimbal_task, NULL, &gimbalTask_attributes);
 
   /* USER CODE BEGIN RTOS_THREADS */
   /* add threads, ... */
@@ -179,6 +201,42 @@ __weak void dr16_task(void *argument)
     osDelay(1);
   }
   /* USER CODE END dr16_task */
+}
+
+/* USER CODE BEGIN Header_shoot_task */
+/**
+* @brief Function implementing the shootTask thread.
+* @param argument: Not used
+* @retval None
+*/
+/* USER CODE END Header_shoot_task */
+__weak void shoot_task(void *argument)
+{
+  /* USER CODE BEGIN shoot_task */
+  /* Infinite loop */
+  for(;;)
+  {
+    osDelay(1);
+  }
+  /* USER CODE END shoot_task */
+}
+
+/* USER CODE BEGIN Header_gimbal_task */
+/**
+* @brief Function implementing the gimbalTask thread.
+* @param argument: Not used
+* @retval None
+*/
+/* USER CODE END Header_gimbal_task */
+__weak void gimbal_task(void *argument)
+{
+  /* USER CODE BEGIN gimbal_task */
+  /* Infinite loop */
+  for(;;)
+  {
+    osDelay(1);
+  }
+  /* USER CODE END gimbal_task */
 }
 
 /* Private application code --------------------------------------------------*/
