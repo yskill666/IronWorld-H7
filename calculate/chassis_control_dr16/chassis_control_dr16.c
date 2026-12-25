@@ -43,7 +43,7 @@
  * 自转满杆直接对应 5000 rpm；平移+旋转叠加时再用 5000 rpm 做等比限幅。 */
 #define CHASSIS_MAX_LINEAR_SPEED    (7071.0f)
 #define CHASSIS_MAX_ANGULAR_RATE    (5000.0f)
-#define CHASSIS_MAX_WHEEL_RPM       (5000.0f)
+#define CHASSIS_MAX_WHEEL_RPM       (2000.0f)
 
 #define CHASSIS_M3508_CURRENT_MAX   (16384.0f)
 #define CHASSIS_PID_MAX_OUT         (12000.0f)
@@ -61,13 +61,30 @@ static float s_torque_ff_current[CHASSIS_MOTOR_COUNT];
 static bool s_inited = false;
 
 chassis_dbg_t g_chassis_dbg;
+
+/* ==================== SWD 在线自动调参注入口 ==================== */
+#define CHASSIS_TUNE_MAX_RPM (3000.0f)
+
+typedef struct
+{
+    uint32_t enable;
+    float    step_rpm;
+    float    kp;
+    float    ki;
+    float    kd;
+    float    kf;
+    uint32_t apply_seq;
+} chassis_tune_t;
+
+volatile chassis_tune_t g_chassis_tune;
+static uint32_t s_last_tune_seq = 0U;
 /* 四轮速度环 PID 参数（顺序固定：FL, FR, RL, RR） */
 const pid_inc_cfg_t s_chassis_pid_cfg[CHASSIS_MOTOR_COUNT] = 
 {
-    [CHASSIS_MOTOR_FL] = {.kp = 12.0f, .ki = 50.0f, .kd = 0.0f, .max_out = CHASSIS_PID_MAX_OUT, .deadband = 0.0f, .improve = PID_INC_IMPROVE_NONE},
-    [CHASSIS_MOTOR_FR] = {.kp = 12.0f, .ki = 50.0f, .kd = 0.0f, .max_out = CHASSIS_PID_MAX_OUT, .deadband = 0.0f, .improve = PID_INC_IMPROVE_NONE},
-    [CHASSIS_MOTOR_RL] = {.kp = 12.0f, .ki = 50.0f, .kd = 0.0f, .max_out = CHASSIS_PID_MAX_OUT, .deadband = 0.0f, .improve = PID_INC_IMPROVE_NONE},
-    [CHASSIS_MOTOR_RR] = {.kp = 12.0f, .ki = 50.0f, .kd = 0.0f, .max_out = CHASSIS_PID_MAX_OUT, .deadband = 0.0f, .improve = PID_INC_IMPROVE_NONE},
+    [CHASSIS_MOTOR_FL] = {.kp = 10.0f, .ki = 150.0f, .kd = 0.0f, .max_out = CHASSIS_PID_MAX_OUT, .deadband = 0.0f, .improve = PID_INC_IMPROVE_NONE},
+    [CHASSIS_MOTOR_FR] = {.kp = 10.0f, .ki = 150.0f, .kd = 0.0f, .max_out = CHASSIS_PID_MAX_OUT, .deadband = 0.0f, .improve = PID_INC_IMPROVE_NONE},
+    [CHASSIS_MOTOR_RL] = {.kp = 10.0f, .ki = 150.0f, .kd = 0.0f, .max_out = CHASSIS_PID_MAX_OUT, .deadband = 0.0f, .improve = PID_INC_IMPROVE_NONE},
+    [CHASSIS_MOTOR_RR] = {.kp = 10.0f, .ki = 150.0f, .kd = 0.0f, .max_out = CHASSIS_PID_MAX_OUT, .deadband = 0.0f, .improve = PID_INC_IMPROVE_NONE},
 };
 
 /* 质心偏置配置（首轮 com_gain = 0.0f 用对称解，量完尺寸直接改这里） */
@@ -189,6 +206,37 @@ static void chassis_motor_pid_control_speed(uint8_t motor_index,
     (void)current;
     dj_motor_set_command(&s_chassis_motors[motor_index], 0);
 #endif
+}
+
+static void chassis_tune_step(void)
+{
+    if (g_chassis_tune.apply_seq != s_last_tune_seq)
+    {
+        s_last_tune_seq = g_chassis_tune.apply_seq;
+        for (uint8_t i = 0; i < CHASSIS_MOTOR_COUNT; i++)
+        {
+            s_pid_speed[i].cfg.kp = g_chassis_tune.kp;
+            s_pid_speed[i].cfg.ki = g_chassis_tune.ki;
+            s_pid_speed[i].cfg.kd = g_chassis_tune.kd;
+            s_pid_speed[i].cfg.kf = g_chassis_tune.kf;
+            if (g_chassis_tune.kf > 0.0f)
+            {
+                s_pid_speed[i].cfg.improve = PID_INC_IMPROVE_FEEDFORWARD;
+            }
+            else
+            {
+                s_pid_speed[i].cfg.improve = PID_INC_IMPROVE_NONE;
+            }
+            pid_inc_reset(&s_pid_speed[i]);
+        }
+    }
+
+    float rpm = clamp_f(g_chassis_tune.step_rpm, CHASSIS_TUNE_MAX_RPM);
+    for (uint8_t i = 0; i < CHASSIS_MOTOR_COUNT; i++)
+    {
+        motor_target_speed[i] = rpm;
+        chassis_motor_pid_control_speed(i, rpm);
+    }
 }
 
 /*云台预留变化函数*/
@@ -335,6 +383,11 @@ void Chassis_Mode(void)
     }
     if (rc.sw_l == DR16_SW_MID)
     {
+        if (g_chassis_tune.enable != 0U)
+        {
+            chassis_tune_step();
+            return;
+        }
         chassis_control(&rc);
         return;
     }

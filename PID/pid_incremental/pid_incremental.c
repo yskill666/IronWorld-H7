@@ -145,6 +145,7 @@ void pid_inc_reset(pid_inc_t *pid)
     pid->d_inc         = 0.0f;
     pid->last_d_inc    = 0.0f;
     pid->out_inc       = 0.0f;
+    pid->raw_out       = 0.0f;
     pid->out           = 0.0f;
     pid->last_out      = 0.0f;
     pid->sample_cnt    = 0U;
