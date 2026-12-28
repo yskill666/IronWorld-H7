@@ -1,6 +1,7 @@
 #include "dr16_task.h"
 
 #include "FreeRTOS.h"
+#include "robot_mode.h"
 #include "task.h"
 
 /* 按实车接 DR16 的串口号修改 */
@@ -31,5 +32,14 @@ void dr16_task(void *argument)
     for (;;)
     {
         DR16_Update(&g_dr16, DR16_OFFLINE_TIMEOUT_MS);
+        dr16_cmd_t rc;
+        if (DR16_GetCmd(&g_dr16, &rc))
+        {
+            robot_mode_update(&rc);
+        }
+        else
+        {
+            robot_mode_update(NULL);
+        }
     }
 }

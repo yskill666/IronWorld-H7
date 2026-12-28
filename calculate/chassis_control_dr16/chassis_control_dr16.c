@@ -14,6 +14,7 @@
 #include "dr16.h"
 #include "dr16_task.h"
 #include "pid_incremental.h"
+#include "robot_mode.h"
 /* ==================== 硬件与安全配置 ==================== */
 
 #define CHASSIS_CAN_BUS             BSP_CAN2
@@ -35,9 +36,9 @@
 
 /* 1：每周期输出四轮 目标,反馈 供调参；调完改 0 */
 #define CHASSIS_SCOPE_ENABLE        (1)
-/*预留的云台跟随接口*/
+/* 云台跟随接口 */
 #define CHASSIS_FOLLOW_GAIN         (1.0f)  /* 云台跟随比例系数 */
-#define CHASSIS_FOLLOW_DEADBAND     (0.02f) /* 跟随死区 */
+#define CHASSIS_FOLLOW_DEADBAND     (0.17f) /* 大死区：约 ±15° 内底盘不跟转 */
 /* ==================== 摇杆速度上限（M3508 转子 RPM 当量） ====================
  * 逆运动学直推带 √2/2，直推满杆到 5000 rpm 需要填 5000 / 0.7071 = 7071。
  * 自转满杆直接对应 5000 rpm；平移+旋转叠加时再用 5000 rpm 做等比限幅。 */
@@ -100,7 +101,6 @@ static const chassis_dynamics_config_t s_chassis_dyn_cfg =
 
 /*云台变量*/
 static volatile float s_gimbal_yaw_norm = 0.0f;
-static volatile bool  s_follow_gimbal   = false;
 /* ==================== 内部辅助函数 ==================== */
 
 static float clamp_f(float val, float limit)
@@ -239,23 +239,35 @@ static void chassis_tune_step(void)
     }
 }
 
-/*云台预留变化函数*/
-static float chassis_calc_wz_norm(const dr16_cmd_t *rc)
+/* 云台跟随变化函数 */
+static float chassis_calc_wz_norm(const dr16_cmd_t *rc, robot_chassis_wz_e wz_mode)
 {
-    if (!s_follow_gimbal)
+    if (wz_mode == ROBOT_CHASSIS_WZ_ZERO)
+    {
+        return 0.0f;
+    }
+    if (wz_mode == ROBOT_CHASSIS_WZ_DIRECT_RX)
     {
         return rc->ch_rx;
     }
 
-    float err = s_gimbal_yaw_norm;
-    if (fabsf(err) < CHASSIS_FOLLOW_DEADBAND)
+    float err     = s_gimbal_yaw_norm;
+    float abs_err = fabsf(err);
+    if (abs_err <= CHASSIS_FOLLOW_DEADBAND)
     {
         return 0.0f;
     }
-    return clamp_f(err * CHASSIS_FOLLOW_GAIN, 1.0f);
+
+    /* 减去死区后平滑重映射到 0..1，跨过死区边界时不突跳 */
+    float mag = (abs_err - CHASSIS_FOLLOW_DEADBAND) / (1.0f - CHASSIS_FOLLOW_DEADBAND);
+    if (err < 0.0f)
+    {
+        mag = -mag;
+    }
+    return clamp_f(mag * CHASSIS_FOLLOW_GAIN, 1.0f);
 }
 
-static void chassis_control(const dr16_cmd_t *rc)
+static void chassis_control(const dr16_cmd_t *rc, robot_chassis_wz_e wz_mode)
 {
     if (rc == NULL)
     {
@@ -276,7 +288,7 @@ static void chassis_control(const dr16_cmd_t *rc)
 
     s_chassis_state.command.vx = stick_x * CHASSIS_MAX_LINEAR_SPEED;
     s_chassis_state.command.vy = stick_y * CHASSIS_MAX_LINEAR_SPEED;
-    s_chassis_state.command.wz = chassis_calc_wz_norm(rc) * CHASSIS_MAX_ANGULAR_RATE;
+    s_chassis_state.command.wz = chassis_calc_wz_norm(rc, wz_mode) * CHASSIS_MAX_ANGULAR_RATE;
 
     chassis_dynamics_inverse(s_chassis_state.command.vx,
                              s_chassis_state.command.vy,
@@ -356,15 +368,10 @@ void chassis_speed_pid_init(void)
     chassis_dynamics_set_config(&s_chassis_dyn_cfg);
 }
 
-/*预留云台函数*/
+/* 云台跟随接口 */
 void chassis_set_gimbal_yaw_norm(float yaw_norm)
 {
     s_gimbal_yaw_norm = clamp_f(yaw_norm, 1.0f);
-}
-
-void chassis_set_follow_mode(bool enable)
-{
-    s_follow_gimbal = enable;
 }
 
 void Chassis_Mode(void)
@@ -375,21 +382,23 @@ void Chassis_Mode(void)
     }
 
     dr16_cmd_t rc;
-
     if (!DR16_GetCmd(&g_dr16, &rc))
     {
         chassis_stop();
         return;
     }
-    if (rc.sw_l == DR16_SW_MID)
+
+    if (g_chassis_tune.enable != 0U)
     {
-        if (g_chassis_tune.enable != 0U)
-        {
-            chassis_tune_step();
-            return;
-        }
-        chassis_control(&rc);
+        chassis_tune_step();
         return;
     }
+
+    const robot_perm_t *perm = robot_mode_get_perm();
+    if (!perm->chassis_en)
+    {
         chassis_stop();
+        return;
+    }
+    chassis_control(&rc, perm->chassis_wz);
 }

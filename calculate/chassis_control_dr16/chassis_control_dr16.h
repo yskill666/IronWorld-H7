@@ -54,5 +54,4 @@ void chassis_speed_pid_init(void);
 void Chassis_Mode(void);
 /*云台跟随接口*/
 void chassis_set_gimbal_yaw_norm(float yaw_norm);
-void chassis_set_follow_mode(bool enable);
 #endif /* CALCULATE_CHASSIS_CONTROL_DR16_H */

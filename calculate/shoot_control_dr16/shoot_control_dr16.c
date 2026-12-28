@@ -1,28 +1,31 @@
 /**
  * @file shoot_control_dr16.c
- * @brief 发射机构拨盘控制实现（M2006 ID1 @ FDCAN1）
+ * @brief 发射机构拨盘控制实现（M3508 ID1 @ FDCAN1）
  */
 #include "shoot_control_dr16.h"
 
 #include <string.h>
 
+#include "board_comm.h"
 #include "dj_motor_ctrl.h"
 #include "dr16.h"
 #include "dr16_task.h"
 #include "main.h"
+#include "robot_mode.h"
 
 /* ==================== 1. 硬件与参数配置 ==================== */
 
 #define SHOOT_MOTOR_ID           (1U)
 #define SHOOT_MOTOR_REVERSED     (false)
 #define SHOOT_ACTUATION_ENABLED  (1)       /* 0: 只解算不发电流；1: 正常发电流 */
+#define SHOOT_BOARD_INTERLOCK_BYPASS (0)   /* 1: 单测拨弹时旁路从板摩擦轮就绪互锁 */
 
 #define SHOOT_CONTROL_PERIOD_MS  (2U)
 #define SHOOT_MOTOR_TIMEOUT_MS   (100U)
 
-#define SHOOT_ENABLE_SW          DR16_SW_MID
 #define SHOOT_WHEEL_SIGN         (1.0f)    /* 方向反了改 -1.0f */
 #define SHOOT_WHEEL_TH           (0.5f)
+#define SHOOT_REDUCTION_RATIO    (3591.0f / 187.0f) /* M3508 精确减速比 3591/187 ≈ 19.2032 */
 
 #define SHOOT_ENCODER_FULL_REV   ((int32_t)DJ_MOTOR_ENCODER_RESOLUTION)
 #define SHOOT_ENCODER_HALF_REV   ((int32_t)(DJ_MOTOR_ENCODER_RESOLUTION / 2U))
@@ -118,7 +121,7 @@ static bool shoot_read_motor(void)
             s_shoot.enc.total   += (int64_t)delta;
 
             float enc_per_rev = (float)DJ_MOTOR_ENCODER_RESOLUTION *
-                                DJ_MOTOR_M2006_REDUCTION_RATIO;
+                                SHOOT_REDUCTION_RATIO;
             s_shoot.enc.deg = ((float)s_shoot.enc.total / enc_per_rev) *
                               SHOOT_DEG_PER_REV;
         }
@@ -215,7 +218,7 @@ err_t shoot_control_init(dj_motor_bus_t *can1_bus)
     memset(&s_shoot, 0, sizeof(s_shoot));
 
     err_t ret = dj_motor_init(&s_shoot.motor, can1_bus,
-                              DJ_MOTOR_M2006, SHOOT_MOTOR_ID, SHOOT_MOTOR_REVERSED);
+                              DJ_MOTOR_M3508, SHOOT_MOTOR_ID, SHOOT_MOTOR_REVERSED);
     if (ret != OK)
     {
         return ret;
@@ -246,8 +249,16 @@ void Shoot_Mode(void)
         return;
     }
 
-    if (rc.sw_r == SHOOT_ENABLE_SW)
+    const robot_perm_t *perm = robot_mode_get_perm();
+    if (perm->shoot_en)
     {
+#if !SHOOT_BOARD_INTERLOCK_BYPASS
+        if (!board_comm_friction_ready(HAL_GetTick()))
+        {
+            shoot_stop();
+            return;
+        }
+#endif
         shoot_run(rc.wheel);
         return;
     }
