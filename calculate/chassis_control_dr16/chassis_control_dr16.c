@@ -43,8 +43,8 @@
  * 逆运动学直推带 √2/2，直推满杆到 5000 rpm 需要填 5000 / 0.7071 = 7071。
  * 自转满杆直接对应 5000 rpm；平移+旋转叠加时再用 5000 rpm 做等比限幅。 */
 #define CHASSIS_MAX_LINEAR_SPEED    (7071.0f)
-#define CHASSIS_MAX_ANGULAR_RATE    (5000.0f)
-#define CHASSIS_MAX_WHEEL_RPM       (2000.0f)
+#define CHASSIS_MAX_ANGULAR_RATE    (3500.0f)
+#define CHASSIS_MAX_WHEEL_RPM       (4000.0f)
 
 #define CHASSIS_M3508_CURRENT_MAX   (16384.0f)
 #define CHASSIS_PID_MAX_OUT         (12000.0f)
