@@ -26,8 +26,8 @@
 #define PITCH_RAD_TO_DEG            (57.2957795f)
 
 /* 机械软限位（deg，首测先保守，实测后再放宽） */
-#define PITCH_MIN_DEG               (8.5f)
-#define PITCH_MAX_DEG               (50.0f)
+#define PITCH_MIN_DEG               (12.0f)
+#define PITCH_MAX_DEG               (65.0f)
 #define PITCH_MIN_RAD               (PITCH_MIN_DEG * PITCH_DEG_TO_RAD)
 #define PITCH_MAX_RAD               (PITCH_MAX_DEG * PITCH_DEG_TO_RAD)
 

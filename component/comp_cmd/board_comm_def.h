@@ -35,8 +35,8 @@ typedef struct
 {
     uint8_t flags;
     uint8_t seq;
-    int16_t gantry_x; /* 前后指令：-1000..1000 */
-    int16_t gantry_z; /* 升降指令：-1000..1000 */
+int16_t gantry_x; /* X 轴（从板 ID1/2）指令：-1000..1000，主板绑定左摇杆上下 ch_ly */
+int16_t gantry_z; /* Z 轴（从板 ID3/4）指令：-1000..1000，主板绑定右摇杆上下 ch_ry */
 } board_cmd_t;
 
 /* 从板 -> 主板反馈（0x301） */

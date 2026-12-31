@@ -8,12 +8,12 @@
 typedef enum
 {
     ROBOT_MODE_ESTOP = 0,       /* 左上：全局急停 */
-    ROBOT_MODE_VTX_ADJUST,      /* 左中+右上：图传调整 + 云台跟随 */
-    ROBOT_MODE_DRIVE,           /* 左中+右中：普通行驶（云台跟随） */
-    ROBOT_MODE_CHASSIS_DIRECT,  /* 左中+右下：纯底盘直控 */
-    ROBOT_MODE_AIM_FIRE,        /* 左下+右上：定点瞄准开火 */
-    ROBOT_MODE_RUN_FIRE,        /* 左下+右中：跑打开火 */
-    ROBOT_MODE_GANTRY,          /* 左下+右下：龙门架对接 */
+    ROBOT_MODE_VTX_ADJUST,      /* 左中+右上：图传调整，底盘 rx 直控、Yaw 锁中 */
+    ROBOT_MODE_DRIVE,           /* 左中+右中：普通行驶，底盘 rx 直控、Yaw 锁中 */
+    ROBOT_MODE_CHASSIS_DIRECT,  /* 左中+右下：纯底盘直控，Yaw 锁中、可调 Pitch */
+    ROBOT_MODE_AIM_FIRE,        /* 左下+右上：开火，底盘 rx 直控、Yaw 锁中 */
+    ROBOT_MODE_RUN_FIRE,        /* 左下+右中：跑打开火，底盘 rx 直控、Yaw 锁中 */
+    ROBOT_MODE_GANTRY,          /* 左下+右下：龙门架对接，底盘完全停机、Yaw 锁中、不调 Pitch */
     ROBOT_MODE_COUNT
 } robot_mode_e;
 

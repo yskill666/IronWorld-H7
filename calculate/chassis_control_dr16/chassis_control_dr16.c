@@ -170,7 +170,10 @@ static void chassis_stop(void)
 
     for (uint8_t i = 0; i < CHASSIS_MOTOR_COUNT; i++)
     {
+        pid_inc_reset(&s_pid_speed[i]);
         motor_target_speed[i] = 0.0f;
+        g_chassis_dbg.target[i] = 0.0f;
+        g_chassis_dbg.cmd[i]    = 0;
     }
 
     dj_motor_zero_and_flush(&s_chassis_bus, DJ_MOTOR_GROUP_200);
@@ -388,16 +391,19 @@ void Chassis_Mode(void)
         return;
     }
 
-    if (g_chassis_tune.enable != 0U)
-    {
-        chassis_tune_step();
-        return;
-    }
-
     const robot_perm_t *perm = robot_mode_get_perm();
     if (!perm->chassis_en)
     {
+        /* 急停/GANTRY 等底盘失能挡：调参也必须让位，关掉使能并强制零输出，避免残余调参指令驱动底盘 */
+        g_chassis_tune.enable = 0U;
         chassis_stop();
+        return;
+    }
+
+    /* 仅在底盘已被当前挡位允许时进入自动调参；不会绕过 ESTOP/GANTRY 的底盘停机 */
+    if (g_chassis_tune.enable != 0U)
+    {
+        chassis_tune_step();
         return;
     }
     chassis_control(&rc, perm->chassis_wz);

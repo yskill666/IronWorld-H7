@@ -25,6 +25,7 @@
 #include "dr16.h"
 #include "dr16_task.h"
 #include "main.h"
+#include "pos_tune.h"
 #include "robot_mode.h"
 
 /* ==================== 编译开关（首测安全配置） ==================== */
@@ -101,6 +102,12 @@ static const float s_ecd_to_out_deg =
 
 static vtx_ctrl_t s_vtx; /* 图传控制单实例（.bss，位于 RAM_D1） */
 vtx_dbg_t g_vtx_dbg;     /* Live Watch 可观测的扁平调试量 */
+
+#if SAFE_TUNE_ENABLED
+__attribute__((used)) pos_tune_t    g_vtx_tune    = {0};
+__attribute__((used)) pos_tune_fb_t g_vtx_tune_fb = {0};
+static uint32_t s_vtx_tune_last_seq = 0U;
+#endif
 
 /*
  * 升降外环位置 PID：
@@ -242,6 +249,10 @@ static void vtx_servo_apply(float deg)
  */
 static void vtx_stop(void)
 {
+#if SAFE_TUNE_ENABLED
+    g_vtx_tune_fb.active = 0U;
+    g_vtx_tune.enable    = 0U;
+#endif
     s_vtx.was_enabled = false;
     for (uint8_t i = 0U; i < VTX_LIFT_MOTOR_COUNT; i++)
     {
@@ -369,6 +380,12 @@ void Vtx_Mode(void)
         return;
     }
 
+#if SAFE_TUNE_ENABLED
+    g_vtx_tune_fb.active        = 1U;
+    g_vtx_tune_fb.limit_min_deg = s_vtx_cfg.lift_min_deg;
+    g_vtx_tune_fb.limit_max_deg = s_vtx_cfg.lift_max_deg;
+#endif
+
     /* ---------- 3. 舵机俯仰：仅 VTX_ADJUST 档允许 ch_ry 积分，其余档保持 ---------- */
     if (perm->vtx_servo_en)
     {
@@ -390,17 +407,43 @@ void Vtx_Mode(void)
     }
 
     /* ---------- 5. 升降目标：仅 vtx_lift_en=true 时 wheel 积分，否则保持 ---------- */
+#if SAFE_TUNE_ENABLED
+    if (g_vtx_tune.enable != 0U)
+    {
+        /* 调参接管：跳过 wheel 增量，左右两套双环同步写参数并共用目标角 */
+        (void)pos_tune_apply_dual(&g_vtx_tune, &s_vtx_tune_last_seq,
+                                  &s_vtx.pid_angle[VTX_LIFT_L], &s_vtx.pid_speed[VTX_LIFT_L],
+                                  &s_vtx.pid_angle[VTX_LIFT_R], &s_vtx.pid_speed[VTX_LIFT_R],
+                                  &s_vtx.target_deg);
+    }
+    else
+    {
+        if (perm->vtx_lift_en)
+        {
+            float wheel      = apply_deadband(rc.wheel);
+            float next_ldeg  = s_vtx.target_deg + (wheel * s_vtx_cfg.lift_dps * s_vtx_cfg.dt_s);
+            s_vtx.target_deg = clamp_range(next_ldeg, s_vtx_cfg.lift_min_deg, s_vtx_cfg.lift_max_deg);
+        }
+    }
+    /* 调参目标同样必须经过原有升降软限位 */
+    s_vtx.target_deg = clamp_range(s_vtx.target_deg, s_vtx_cfg.lift_min_deg, s_vtx_cfg.lift_max_deg);
+#else
     if (perm->vtx_lift_en)
     {
         float wheel      = apply_deadband(rc.wheel);
         float next_ldeg  = s_vtx.target_deg + (wheel * s_vtx_cfg.lift_dps * s_vtx_cfg.dt_s);
         s_vtx.target_deg = clamp_range(next_ldeg, s_vtx_cfg.lift_min_deg, s_vtx_cfg.lift_max_deg);
     }
+#endif
     g_vtx_dbg.target_deg = s_vtx.target_deg;
 
     /* ---------- 6. 升降任一颗离线：整组全零，绝不带病闭环 ---------- */
     if (!all_online)
     {
+#if SAFE_TUNE_ENABLED
+        g_vtx_tune_fb.active = 0U;
+        g_vtx_tune.enable    = 0U;
+#endif
         dj_motor_zero_and_flush(s_vtx.bus, DJ_MOTOR_GROUP_1FF);
         return;
     }
@@ -421,4 +464,11 @@ void Vtx_Mode(void)
         (void)dj_motor_set_command(&s_vtx.motors[i], 0);
 #endif
     }
+
+#if SAFE_TUNE_ENABLED
+    g_vtx_tune_fb.target_deg = s_vtx.target_deg;
+    g_vtx_tune_fb.actual_deg = actual_deg[VTX_LIFT_L];
+    g_vtx_tune_fb.speed_rpm  = fb[VTX_LIFT_L].speed_rpm;
+    g_vtx_tune_fb.cmd        = g_vtx_dbg.cmd[VTX_LIFT_L];
+#endif
 }

@@ -194,8 +194,9 @@ void board_comm_step(void)
         dr16_cmd_t rc;
         if (DR16_GetCmd(&g_dr16, &rc))
         {
+            /* 龙门架：gantry_x 对应 X 轴 ID1/2 ← 左摇杆上下 ch_ly；gantry_z 对应 Z 轴 ID3/4 ← 右摇杆上下 ch_ry */
             cmd.gantry_x = bc_scale_stick(rc.ch_ly);
-            cmd.gantry_z = bc_scale_stick(rc.ch_lx);
+            cmd.gantry_z = bc_scale_stick(rc.ch_ry);
         }
     }
 

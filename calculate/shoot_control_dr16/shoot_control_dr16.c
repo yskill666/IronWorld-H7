@@ -4,6 +4,7 @@
  */
 #include "shoot_control_dr16.h"
 
+#include <stdbool.h>
 #include <string.h>
 
 #include "board_comm.h"
@@ -16,9 +17,9 @@
 /* ==================== 1. 硬件与参数配置 ==================== */
 
 #define SHOOT_MOTOR_ID           (1U)
-#define SHOOT_MOTOR_REVERSED     (false)
+#define SHOOT_MOTOR_REVERSED     (true)
 #define SHOOT_ACTUATION_ENABLED  (1)       /* 0: 只解算不发电流；1: 正常发电流 */
-#define SHOOT_BOARD_INTERLOCK_BYPASS (0)   /* 1: 单测拨弹时旁路从板摩擦轮就绪互锁 */
+#define SHOOT_BOARD_INTERLOCK_BYPASS (1)   /* 1: 单测拨弹时旁路从板摩擦轮就绪互锁 */
 
 #define SHOOT_CONTROL_PERIOD_MS  (2U)
 #define SHOOT_MOTOR_TIMEOUT_MS   (100U)
@@ -30,7 +31,7 @@
 #define SHOOT_ENCODER_FULL_REV   ((int32_t)DJ_MOTOR_ENCODER_RESOLUTION)
 #define SHOOT_ENCODER_HALF_REV   ((int32_t)(DJ_MOTOR_ENCODER_RESOLUTION / 2U))
 #define SHOOT_DEG_PER_REV        (360.0f)
-#define SHOOT_MAX_ROTOR_RPM      (4500.0f)
+#define SHOOT_MAX_ROTOR_RPM      (2800.0f)
 #define SHOOT_CURRENT_LIMIT      (8000.0f)
 
 /* ==================== 2. 静态控制块与参数 ==================== */
@@ -40,8 +41,8 @@ shoot_dbg_t g_shoot_dbg;
 
 static const pid_loc_cfg_t s_angle_pid_cfg =
 {
-    .kp       = 380.0f,  /* 120 -> 250，拉高刚度 */
-    .ki       = 80.0f,
+    .kp       = 100.0f,  /* 120 -> 250，拉高刚度 */
+    .ki       = 0.0f,
     .kd       = 0.0f,    /* 双环外环先关掉 D */
     .max_out  = SHOOT_MAX_ROTOR_RPM,
     .deadband = 0.1f,    /* 0.5 -> 0.1，缩小死区 */
@@ -50,8 +51,8 @@ static const pid_loc_cfg_t s_angle_pid_cfg =
 
 static const pid_loc_cfg_t s_speed_pid_cfg =
 {
-    .kp             = 16.0f,  /* 6 -> 10 */
-    .ki             = 0.0f,  /* 15 -> 50，加快消静差 */
+    .kp             = 10.0f,  /* 6 -> 10 */
+    .ki             = 15.0f,  /* 15 -> 50，加快消静差 */
     .kd             = 0.0f,
     .max_out        = SHOOT_CURRENT_LIMIT,
     .deadband       = 0.0f,
